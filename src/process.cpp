@@ -50,6 +50,8 @@ std::vector<ProcessInfo> ProcessTracker::get_processes(uint64_t total_ram) {
         if (open_paren == std::string::npos || close_paren == std::string::npos) continue;
 
         std::string name = line.substr(open_paren + 1, close_paren - open_paren - 1);
+
+        if (close_paren + 2 >= line.length()) continue;
         std::istringstream iss(line.substr(close_paren + 2));
 
         char state_char;
@@ -73,11 +75,20 @@ std::vector<ProcessInfo> ProcessTracker::get_processes(uint64_t total_ram) {
             user = get_username(st.st_uid);
         }
 
+        // Read cmdline
+        std::string cmdline;
+        std::ifstream cmd_file(path + "/cmdline");
+        if (cmd_file) {
+            std::getline(cmd_file, cmdline);
+            std::replace(cmdline.begin(), cmdline.end(), '\0', ' ');
+        }
+
         ProcessInfo info;
         info.pid = pid;
         info.name = name;
         info.user = user;
         info.state = std::string(1, state_char);
+        info.cmdline = cmdline;
         info.mem_rss = rss * getpagesize();
         info.mem_percent = total_ram > 0 ? 100.0 * info.mem_rss / total_ram : 0.0;
 
