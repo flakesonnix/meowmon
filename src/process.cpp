@@ -24,8 +24,9 @@ std::vector<ProcessInfo> ProcessTracker::get_processes(uint64_t total_ram) {
 
     struct dirent* entry;
     std::map<int, ProcStats> current_proc_stats;
+    int process_count = 0;
 
-    while ((entry = readdir(dir)) != nullptr) {
+    while ((entry = readdir(dir)) != nullptr && process_count < 1000) {
         if (entry->d_type != DT_DIR) continue;
 
         int pid = 0;
@@ -116,6 +117,7 @@ std::vector<ProcessInfo> ProcessTracker::get_processes(uint64_t total_ram) {
 
         current_proc_stats[pid] = {utime, stime, 0};
         processes.push_back(info);
+        process_count++;
     }
     closedir(dir);
 

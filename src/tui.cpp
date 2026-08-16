@@ -8,6 +8,7 @@
 #include <thread>
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 
 namespace meowmon {
 
@@ -22,7 +23,6 @@ void TUI::run() {
     auto screen = ScreenInteractive::Fullscreen();
 
     auto main_renderer = Renderer([&] {
-        stats = monitor.update();
         sort_processes();
 
         if (stats.processes.empty()) {
@@ -31,13 +31,13 @@ void TUI::run() {
             selected_process = std::clamp(selected_process, 0, (int)stats.processes.size() - 1);
         }
 
-        auto dashboard = vbox(Elements{
+        auto dashboard = vbox({
             render_header(),
-            hbox(Elements{
-                vbox(Elements{
+            hbox({
+                vbox({
                     render_cpu() | flex,
                 }) | flex_grow,
-                vbox(Elements{
+                vbox({
                     render_system(),
                     render_memory() | flex,
                     render_network(),
@@ -45,7 +45,7 @@ void TUI::run() {
                 }) | size(WIDTH, EQUAL, 40),
             }) | flex,
             render_processes() | size(HEIGHT, GREATER_THAN, 10),
-            hbox(Elements{
+            hbox({
                 text(" q:Quit  k:Kill  s:Settings  r:Refresh  c:CPU  m:Mem  p:PID  n:Name ") | color(Color::GrayDark) | border,
                 filler() | flex,
                 text(" Sorting: " + sort_by + " ") | bold | color(Color::Cyan) | border,
@@ -152,6 +152,7 @@ void TUI::run() {
     std::thread refresh_thread([&] {
         while (refresh_ui) {
             std::this_thread::sleep_for(std::chrono::milliseconds(config.refresh_rate_ms));
+            stats = monitor.update();
             screen.PostEvent(Event::Custom);
         }
     });
@@ -180,34 +181,12 @@ Element TUI::render_header() {
 }
 
 Element TUI::render_graph(const std::deque<double>& data, Color color) {
-    return canvas([&](Canvas& c) {
-        if (data.size() < 2) return;
-        int width = c.width();
-        int height = c.height();
-        if (width <= 1 || height <= 1) return;
-
-        for (size_t i = 1; i < data.size(); ++i) {
-            int x1 = (int)((i - 1) * (width - 1) / (data.size() - 1));
-            int x2 = (int)(i * (width - 1) / (data.size() - 1));
-
-            double v1 = std::isnan(data[i - 1]) ? 0.0 : std::clamp(data[i - 1], 0.0, 100.0);
-            double v2 = std::isnan(data[i]) ? 0.0 : std::clamp(data[i], 0.0, 100.0);
-
-            int y1 = (height - 1) - (int)(v1 * (height - 1) / 100.0);
-            int y2 = (height - 1) - (int)(v2 * (height - 1) / 100.0);
-
-            // Double check bounds before drawing
-            x1 = std::clamp(x1, 0, width - 1);
-            x2 = std::clamp(x2, 0, width - 1);
-            y1 = std::clamp(y1, 0, height - 1);
-            y2 = std::clamp(y2, 0, height - 1);
-
-            c.DrawBlockLine(x1, y1, x2, y2, color);
-        }
-    }) | flex | size(HEIGHT, EQUAL, 5);
+    return text("[Graph Placeholder]") | center | flex | size(HEIGHT, EQUAL, 5);
 }
 
 Element TUI::render_cpu() {
+    std::ofstream log("ui.log", std::ios::app);
+    log << "Rendering CPU..." << std::endl;
     Elements core_elements;
     for (size_t i = 0; i < stats.cpu.per_core_usage.size(); ++i) {
         double usage = stats.cpu.per_core_usage[i];
@@ -217,19 +196,23 @@ Element TUI::render_cpu() {
         }));
     }
 
-    return window(text(" CPU [" + std::to_string((int)stats.cpu.total_usage) + "%] ") | bold | color(Color::Cyan),
+    auto res = window(text(" CPU [" + std::to_string((int)stats.cpu.total_usage) + "%] ") | bold | color(Color::Cyan),
         vbox(Elements{
             render_graph(stats.cpu_history, Color::Cyan),
             separator(),
             hbox(core_elements) | flex,
         })
     );
+    log << "Rendering CPU done." << std::endl;
+    return res;
 }
 
 Element TUI::render_memory() {
+    std::ofstream log("ui.log", std::ios::app);
+    log << "Rendering Memory..." << std::endl;
     double ram_pct = (double)stats.memory.ram_used / stats.memory.ram_total * 100.0;
 
-    return window(text(" Memory ") | bold | color(Color::Green),
+    auto res = window(text(" Memory ") | bold | color(Color::Green),
         vbox(Elements{
             render_graph(stats.mem_history, Color::Green),
             separator(),
@@ -240,6 +223,8 @@ Element TUI::render_memory() {
             }),
         })
     );
+    log << "Rendering Memory done." << std::endl;
+    return res;
 }
 
 Element TUI::render_system() {
@@ -277,6 +262,8 @@ Element TUI::render_network() {
 }
 
 Element TUI::render_processes() {
+    std::ofstream log("ui.log", std::ios::app);
+    log << "Rendering processes... count: " << stats.processes.size() << std::endl;
     Elements rows;
     rows.push_back(hbox(Elements{
         text("PID") | size(WIDTH, EQUAL, 8) | bold,
@@ -311,6 +298,7 @@ Element TUI::render_processes() {
         rows.push_back(row);
     }
 
+    log << "Rendering processes done." << std::endl;
     return window(text(" Processes ") | bold | color(Color::Cyan),
         vbox(Elements{
             vbox(std::move(rows)) | vscroll_indicator | yframe | flex,
