@@ -53,14 +53,15 @@ void TUI::run() {
         });
 
         if (show_kill_dialog) {
+            bool valid_selection = selected_process >= 0 && selected_process < (int)stats.processes.size();
             auto dialog = vbox(Elements{
                 text(" Kill Process? ") | bold | center,
                 separator(),
-                text("Do you want to send SIGTERM to:") | center,
-                text(stats.processes[selected_process].name + " (PID: " + std::to_string(stats.processes[selected_process].pid) + ")") | color(Color::Red) | center,
+                text(valid_selection ? "Do you want to send SIGTERM to:" : "No process selected.") | center,
+                text(valid_selection ? (stats.processes[selected_process].name + " (PID: " + std::to_string(stats.processes[selected_process].pid) + ")") : "") | color(Color::Red) | center,
                 separator(),
                 hbox(Elements{
-                    text(" [Y]es ") | border | color(Color::Green),
+                    text(valid_selection ? " [Y]es " : " [O]k  ") | border | color(Color::Green),
                     text(" [N]o  ") | border | color(Color::Red),
                 }) | center,
             }) | border | bgcolor(Color::Black) | clear_under | center;
@@ -90,11 +91,13 @@ void TUI::run() {
     auto component = CatchEvent(main_renderer, [&](Event event) {
         if (show_kill_dialog) {
             if (event == Event::Character('y') || event == Event::Character('Y')) {
-                monitor.kill_process(stats.processes[selected_process].pid);
+                if (selected_process >= 0 && selected_process < (int)stats.processes.size()) {
+                    monitor.kill_process(stats.processes[selected_process].pid);
+                }
                 show_kill_dialog = false;
                 return true;
             }
-            if (event == Event::Character('n') || event == Event::Character('N') || event == Event::Escape) {
+            if (event == Event::Character('n') || event == Event::Character('N') || event == Event::Character('o') || event == Event::Character('O') || event == Event::Escape) {
                 show_kill_dialog = false;
                 return true;
             }
@@ -178,15 +181,27 @@ Element TUI::render_header() {
 
 Element TUI::render_graph(const std::deque<double>& data, Color color) {
     return canvas([&](Canvas& c) {
-        if (data.empty()) return;
+        if (data.size() < 2) return;
         int width = c.width();
         int height = c.height();
+        if (width <= 1 || height <= 1) return;
 
         for (size_t i = 1; i < data.size(); ++i) {
-            int x1 = (i - 1) * width / (int)data.size();
-            int y1 = height - (int)(data[i - 1] * height / 100.0);
-            int x2 = i * width / (int)data.size();
-            int y2 = height - (int)(data[i] * height / 100.0);
+            int x1 = (int)((i - 1) * (width - 1) / (data.size() - 1));
+            int x2 = (int)(i * (width - 1) / (data.size() - 1));
+
+            double v1 = std::isnan(data[i - 1]) ? 0.0 : std::clamp(data[i - 1], 0.0, 100.0);
+            double v2 = std::isnan(data[i]) ? 0.0 : std::clamp(data[i], 0.0, 100.0);
+
+            int y1 = (height - 1) - (int)(v1 * (height - 1) / 100.0);
+            int y2 = (height - 1) - (int)(v2 * (height - 1) / 100.0);
+
+            // Double check bounds before drawing
+            x1 = std::clamp(x1, 0, width - 1);
+            x2 = std::clamp(x2, 0, width - 1);
+            y1 = std::clamp(y1, 0, height - 1);
+            y2 = std::clamp(y2, 0, height - 1);
+
             c.DrawBlockLine(x1, y1, x2, y2, color);
         }
     }) | flex | size(HEIGHT, EQUAL, 5);
@@ -330,10 +345,10 @@ Color TUI::ColorByPercentage(double pct) {
 }
 
 std::string TUI::FormatBytes(uint64_t bytes, bool rate) {
-    const char* units[] = {"B", "KB", "MB", "GB", "TB"};
+    const char* units[] = {"B", "KB", "MB", "GB", "TB", "PB", "EB"};
     int unit = 0;
     double d_bytes = static_cast<double>(bytes);
-    while (d_bytes >= 1024 && unit < 4) {
+    while (d_bytes >= 1024 && unit < 6) {
         d_bytes /= 1024;
         unit++;
     }

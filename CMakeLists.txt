@@ -25,6 +25,7 @@ set(SOURCES
     src/system.cpp
     src/monitor.cpp
     src/tui.cpp
+    src/config.cpp
 )
 
 # Executable

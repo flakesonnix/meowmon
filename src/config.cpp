@@ -13,10 +13,14 @@ std::string ConfigManager::get_config_path() {
     if (!home) return "meowmon.conf";
 
     fs::path config_dir = fs::path(home) / ".config" / "meowmon";
-    if (!fs::exists(config_dir)) {
-        fs::create_directories(config_dir);
+    try {
+        if (!fs::exists(config_dir)) {
+            fs::create_directories(config_dir);
+        }
+        return (config_dir / "config.conf").string();
+    } catch (...) {
+        return "meowmon.conf";
     }
-    return (config_dir / "config.conf").string();
 }
 
 Config ConfigManager::load() {
@@ -30,7 +34,11 @@ Config ConfigManager::load() {
         std::string key, value;
         if (std::getline(iss, key, '=') && std::getline(iss, value)) {
             try {
-                if (key == "refresh_rate_ms") config.refresh_rate_ms = std::stoi(value);
+                if (key == "refresh_rate_ms") {
+                    config.refresh_rate_ms = std::stoi(value);
+                    if (config.refresh_rate_ms < 100) config.refresh_rate_ms = 100;
+                    if (config.refresh_rate_ms > 10000) config.refresh_rate_ms = 10000;
+                }
                 else if (key == "default_sort") config.default_sort = value;
                 else if (key == "show_network_lo") config.show_network_lo = (value == "true");
             } catch (...) {

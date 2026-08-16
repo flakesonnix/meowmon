@@ -12,6 +12,7 @@ struct ProcessInfo {
     std::string name;
     std::string user;
     std::string state;
+    std::string cmdline;
     double cpu_usage;
     uint64_t mem_rss;
     double mem_percent;

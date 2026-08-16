@@ -44,29 +44,31 @@ std::vector<ProcessInfo> ProcessTracker::get_processes(uint64_t total_ram) {
         std::string line;
         std::getline(stat_file, line);
 
-        // Name is between parentheses
+        // Name is between the first '(' and the last ')'
         size_t open_paren = line.find('(');
-        size_t close_paren = line.find(')');
-        if (open_paren == std::string::npos || close_paren == std::string::npos) continue;
+        size_t close_paren = line.rfind(')');
+        if (open_paren == std::string::npos || close_paren == std::string::npos || close_paren <= open_paren) continue;
 
         std::string name = line.substr(open_paren + 1, close_paren - open_paren - 1);
 
         if (close_paren + 2 >= line.length()) continue;
         std::istringstream iss(line.substr(close_paren + 2));
 
-        char state_char;
-        int ppid, pgrp, session, tty_nr, tpgid;
-        unsigned int flags;
-        unsigned long minflt, cminflt, majflt, cmajflt, utime, stime;
-        long cutime, cstime, priority, nice, num_threads, itrealvalue;
-        unsigned long long starttime;
-        unsigned long vsize;
-        long rss;
+        char state_char = ' ';
+        int ppid = 0, pgrp = 0, session = 0, tty_nr = 0, tpgid = 0;
+        unsigned int flags = 0;
+        unsigned long minflt = 0, cminflt = 0, majflt = 0, cmajflt = 0, utime = 0, stime = 0;
+        long cutime = 0, cstime = 0, priority = 0, nice = 0, num_threads = 0, itrealvalue = 0;
+        unsigned long long starttime = 0;
+        unsigned long vsize = 0;
+        long rss = 0;
 
-        iss >> state_char >> ppid >> pgrp >> session >> tty_nr >> tpgid >> flags
+        if (!(iss >> state_char >> ppid >> pgrp >> session >> tty_nr >> tpgid >> flags
             >> minflt >> cminflt >> majflt >> cmajflt >> utime >> stime
             >> cutime >> cstime >> priority >> nice >> num_threads >> itrealvalue
-            >> starttime >> vsize >> rss;
+            >> starttime >> vsize >> rss)) {
+            continue;
+        }
 
         // User info
         struct stat st;
@@ -79,8 +81,15 @@ std::vector<ProcessInfo> ProcessTracker::get_processes(uint64_t total_ram) {
         std::string cmdline;
         std::ifstream cmd_file(path + "/cmdline");
         if (cmd_file) {
-            std::getline(cmd_file, cmdline);
-            std::replace(cmdline.begin(), cmdline.end(), '\0', ' ');
+            char buffer[4096];
+            cmd_file.read(buffer, sizeof(buffer));
+            std::streamsize bytes_read = cmd_file.gcount();
+            if (bytes_read > 0) {
+                cmdline.assign(buffer, static_cast<size_t>(bytes_read));
+                std::replace(cmdline.begin(), cmdline.end(), '\0', ' ');
+                // Trim trailing space
+                if (!cmdline.empty() && cmdline.back() == ' ') cmdline.pop_back();
+            }
         }
 
         ProcessInfo info;
@@ -89,14 +98,18 @@ std::vector<ProcessInfo> ProcessTracker::get_processes(uint64_t total_ram) {
         info.user = user;
         info.state = std::string(1, state_char);
         info.cmdline = cmdline;
-        info.mem_rss = rss * getpagesize();
+        info.mem_rss = (rss > 0) ? (uint64_t)rss * getpagesize() : 0;
         info.mem_percent = total_ram > 0 ? 100.0 * info.mem_rss / total_ram : 0.0;
 
         // CPU Usage calculation
         uint64_t total_time = utime + stime;
         if (prev_proc_stats.count(pid) && total_jiffies_diff > 0) {
             uint64_t prev_time = prev_proc_stats[pid].utime + prev_proc_stats[pid].stime;
-            info.cpu_usage = 100.0 * (total_time - prev_time) / total_jiffies_diff;
+            if (total_time >= prev_time) {
+                info.cpu_usage = 100.0 * (total_time - prev_time) / total_jiffies_diff;
+            } else {
+                info.cpu_usage = 0.0;
+            }
         } else {
             info.cpu_usage = 0.0;
         }
@@ -119,10 +132,10 @@ bool ProcessTracker::kill_process(int pid) {
 uint64_t ProcessTracker::get_total_jiffies() {
     std::ifstream file("/proc/stat");
     std::string line;
-    std::getline(file, line);
+    if (!std::getline(file, line)) return 0;
     std::istringstream iss(line);
     std::string cpu;
-    uint64_t user, nice, system, idle, iowait, irq, softirq, steal, guest, guest_nice;
+    uint64_t user = 0, nice = 0, system = 0, idle = 0, iowait = 0, irq = 0, softirq = 0, steal = 0, guest = 0, guest_nice = 0;
     iss >> cpu >> user >> nice >> system >> idle >> iowait >> irq >> softirq >> steal >> guest >> guest_nice;
     return user + nice + system + idle + iowait + irq + softirq + steal;
 }
