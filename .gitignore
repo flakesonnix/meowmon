@@ -3,7 +3,7 @@ build/
 compile_commands.json
 *.o
 *.a
-meowmon
-tests_meowmon
+/meowmon
+/tests_meowmon
 .idea/
 .vscode/
