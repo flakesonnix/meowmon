@@ -85,9 +85,9 @@ Element TUI::render_cpu() {
     Elements cores;
     for (size_t i = 0; i < stats.cpu.per_core_usage.size(); ++i) {
         cores.push_back(hbox({
-            text("CPU" + std::to_string(i) + " ") | size(WIDTH, CONSTRAINT, 6),
+            text("CPU" + std::to_string(i) + " ") | size(WIDTH, EQUAL, 6),
             gauge(stats.cpu.per_core_usage[i] / 100.0) | flex,
-            text(std::to_string((int)stats.cpu.per_core_usage[i]) + "%") | size(WIDTH, CONSTRAINT, 4),
+            text(std::to_string((int)stats.cpu.per_core_usage[i]) + "%") | size(WIDTH, EQUAL, 4),
         }));
     }
 
@@ -135,7 +135,7 @@ Element TUI::render_disks() {
     Elements disks;
     for (const auto& d : stats.disks) {
         disks.push_back(hbox({
-            text(d.mountpoint) | size(WIDTH, CONSTRAINT, 10),
+            text(d.mountpoint) | size(WIDTH, EQUAL, 10),
             gauge(d.percent / 100.0) | flex,
             text(std::to_string((int)d.percent) + "%"),
         }));
@@ -149,9 +149,9 @@ Element TUI::render_network() {
         if (n.name == "lo") continue;
         auto to_kb = [](double bytes) { return bytes / 1024.0; };
         nets.push_back(hbox({
-            text(n.name) | size(WIDTH, CONSTRAINT, 8),
-            text("RX: " + std::to_string((int)to_kb(n.rx_rate)) + " KB/s") | size(WIDTH, CONSTRAINT, 15),
-            text("TX: " + std::to_string((int)to_kb(n.tx_rate)) + " KB/s") | size(WIDTH, CONSTRAINT, 15),
+            text(n.name) | size(WIDTH, EQUAL, 8),
+            text("RX: " + std::to_string((int)to_kb(n.rx_rate)) + " KB/s") | size(WIDTH, EQUAL, 15),
+            text("TX: " + std::to_string((int)to_kb(n.tx_rate)) + " KB/s") | size(WIDTH, EQUAL, 15),
         }));
     }
     return window(text(" Network "), vbox(std::move(nets)));
@@ -160,22 +160,22 @@ Element TUI::render_network() {
 Element TUI::render_processes() {
     Elements rows;
     rows.push_back(hbox({
-        text("PID") | size(WIDTH, CONSTRAINT, 8) | bold,
-        text("USER") | size(WIDTH, CONSTRAINT, 12) | bold,
-        text("CPU%") | size(WIDTH, CONSTRAINT, 8) | bold,
-        text("MEM%") | size(WIDTH, CONSTRAINT, 8) | bold,
-        text("STATE") | size(WIDTH, CONSTRAINT, 6) | bold,
+        text("PID") | size(WIDTH, EQUAL, 8) | bold,
+        text("USER") | size(WIDTH, EQUAL, 12) | bold,
+        text("CPU%") | size(WIDTH, EQUAL, 8) | bold,
+        text("MEM%") | size(WIDTH, EQUAL, 8) | bold,
+        text("STATE") | size(WIDTH, EQUAL, 6) | bold,
         text("NAME") | flex | bold,
     }) | border);
 
     for (int i = 0; i < (int)stats.processes.size(); ++i) {
         const auto& p = stats.processes[i];
         auto row = hbox({
-            text(std::to_string(p.pid)) | size(WIDTH, CONSTRAINT, 8),
-            text(p.user) | size(WIDTH, CONSTRAINT, 12),
-            text(std::to_string((int)p.cpu_usage)) | size(WIDTH, CONSTRAINT, 8),
-            text(std::to_string((int)p.mem_percent)) | size(WIDTH, CONSTRAINT, 8),
-            text(p.state) | size(WIDTH, CONSTRAINT, 6),
+            text(std::to_string(p.pid)) | size(WIDTH, EQUAL, 8),
+            text(p.user) | size(WIDTH, EQUAL, 12),
+            text(std::to_string((int)p.cpu_usage)) | size(WIDTH, EQUAL, 8),
+            text(std::to_string((int)p.mem_percent)) | size(WIDTH, EQUAL, 8),
+            text(p.state) | size(WIDTH, EQUAL, 6),
             text(p.name) | flex,
         });
         if (i == selected_process) {
