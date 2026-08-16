@@ -153,9 +153,16 @@ void TUI::run() {
         }
     });
 
-    screen.Loop(component);
+    try {
+        screen.Loop(component);
+    } catch (...) {
+        refresh_ui = false;
+        if (refresh_thread.joinable()) refresh_thread.join();
+        throw;
+    }
+
     refresh_ui = false;
-    refresh_thread.join();
+    if (refresh_thread.joinable()) refresh_thread.join();
 }
 
 Element TUI::render_header() {
